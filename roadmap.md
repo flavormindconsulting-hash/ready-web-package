@@ -1,4 +1,5 @@
 # HENRO refresh
+- [ ] Connect Razorpay securely and replace simulated checkout with verified payments; verify cancellation, invalid signatures and order status.
 - [ ] Remove whole-store reset controls and disable the destructive endpoint.
 - [ ] Add owner-managed promo codes and validate discounts at checkout.
 - [ ] Add privacy-conscious visitor and page-view statistics in Admin; verify the complete flow.
