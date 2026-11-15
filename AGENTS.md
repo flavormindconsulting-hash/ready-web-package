@@ -24,3 +24,4 @@
 - Whole-store reset controls are disabled at the UI, endpoint and database-function layers to prevent accidental catalog loss.
 - Promo codes are owner-managed and evaluated against current catalog prices server-side; browser totals are never authoritative for order discounts.
 - Store traffic records random session/event IDs and allowlisted paths only, excluding admin/auth/API pages, with aggregate reads restricted to the owner.
+- Checkout uses typed server functions, server-priced order snapshots and the Razorpay connector; HMAC verification and captured INR amount/order checks are mandatory before marking Paid, and the legacy simulated checkout is disabled.

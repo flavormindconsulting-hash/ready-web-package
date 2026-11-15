@@ -1,5 +1,7 @@
 # HENRO refresh
-- [ ] Connect Razorpay securely and replace simulated checkout with verified payments; verify cancellation, invalid signatures and order status.
+- [x] Connect Razorpay securely and replace simulated checkout with HMAC-verified, captured payments; tests pass and actual payment window opens on desktop and phone, creating Pending orders.
+- [ ] Complete a Razorpay test payment and cancellation rehearsal — provider contact validation blocks the automated rehearsal; paid-status end-to-end remains unverified.
+- [ ] Enable real Razorpay payments — owner must supply live credentials in both secure forms; current checkout visibly shows Test Mode.
 - [ ] Remove whole-store reset controls and disable the destructive endpoint.
 - [ ] Add owner-managed promo codes and validate discounts at checkout.
 - [ ] Add privacy-conscious visitor and page-view statistics in Admin; verify the complete flow.

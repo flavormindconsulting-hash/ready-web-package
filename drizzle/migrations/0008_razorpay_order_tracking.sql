@@ -1,0 +1,1 @@
+ALTER TABLE public.orders ADD COLUMN razorpay_order_id text UNIQUE, ADD COLUMN razorpay_payment_id text UNIQUE, ADD COLUMN checkout_attempt_id uuid UNIQUE, ADD COLUMN paid_at timestamptz; ALTER TABLE public.orders ALTER COLUMN payment_status SET DEFAULT 'Pending'; GRANT ALL ON public.orders TO service_role;

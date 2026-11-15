@@ -88,6 +88,7 @@ export type Database = {
       }
       orders: {
         Row: {
+          checkout_attempt_id: string | null
           created_at: string
           customer_email: string
           customer_name: string
@@ -95,8 +96,11 @@ export type Database = {
           discount: number
           id: number
           order_number: string
+          paid_at: string | null
           payment_status: string
           promo_code: string | null
+          razorpay_order_id: string | null
+          razorpay_payment_id: string | null
           shipping_address: string
           shipping_city: string
           shipping_cost: number
@@ -109,6 +113,7 @@ export type Database = {
           total: number
         }
         Insert: {
+          checkout_attempt_id?: string | null
           created_at?: string
           customer_email: string
           customer_name: string
@@ -116,8 +121,11 @@ export type Database = {
           discount?: number
           id?: number
           order_number: string
+          paid_at?: string | null
           payment_status?: string
           promo_code?: string | null
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
           shipping_address: string
           shipping_city: string
           shipping_cost?: number
@@ -130,6 +138,7 @@ export type Database = {
           total: number
         }
         Update: {
+          checkout_attempt_id?: string | null
           created_at?: string
           customer_email?: string
           customer_name?: string
@@ -137,8 +146,11 @@ export type Database = {
           discount?: number
           id?: number
           order_number?: string
+          paid_at?: string | null
           payment_status?: string
           promo_code?: string | null
+          razorpay_order_id?: string | null
+          razorpay_payment_id?: string | null
           shipping_address?: string
           shipping_city?: string
           shipping_cost?: number

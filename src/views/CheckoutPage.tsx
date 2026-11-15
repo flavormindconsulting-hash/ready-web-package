@@ -1,6 +1,9 @@
 import { Button } from "@/components/ui/button";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
+import { createPaymentOrder, verifyCheckoutPayment } from "@/lib/checkout.functions";
+import { loadRazorpay, type RazorpayResult } from "@/lib/razorpay-checkout";
 import Link from "@/compat/next-link";
 import { useRouter } from "@/compat/next-navigation";
 import { useCart } from "@/lib/cart-context";
@@ -10,14 +13,15 @@ import {
   ArrowRight,
   Truck,
   CreditCard,
-  CheckCircle,
   Tag,
   ChevronLeft,
-  Sparkles,
 } from "lucide-react";
 
 export default function CheckoutPage() {
   const router = useRouter();
+  const createOrder = useServerFn(createPaymentOrder);
+  const verifyPayment = useServerFn(verifyCheckoutPayment);
+  const pendingPayment = useRef<{ result: RazorpayResult; orderId: number; attemptId: string } | null>(null);
   const {
     cart,
     subtotal,
@@ -30,28 +34,20 @@ export default function CheckoutPage() {
 
   // Customer & Shipping Form State
   const [formData, setFormData] = useState({
-    name: "Alexander Wright",
-    email: "a.wright@alpinestudio.com",
-    phone: "+1 (212) 555-0198",
-    address: "740 Park Avenue, Apt 11B",
-    city: "New York",
-    state: "NY",
-    postalCode: "10021",
-    country: "United States",
+    name: "",
+    email: "",
+    phone: "",
+    address: "",
+    city: "",
+    state: "",
+    postalCode: "",
+    country: "India",
   });
 
   // Shipping Method
   const [shippingMethod, setShippingMethod] = useState<"standard" | "express" | "atelier">(
     "standard"
   );
-
-  // Payment Form State
-  const [cardData, setCardData] = useState({
-    cardNumber: "4242 •••• •••• 4242",
-    cardExpiry: "08/28",
-    cardCvc: "892",
-    cardName: "Alexander Wright",
-  });
 
   const [promoInput, setPromoInput] = useState("");
   const [promoMsg, setPromoMsg] = useState<{ text: string; error: boolean } | null>(null);
@@ -72,15 +68,6 @@ export default function CheckoutPage() {
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleFillDemoCard = () => {
-    setCardData({
-      cardNumber: "4242 4242 4242 4242",
-      cardExpiry: "12/28",
-      cardCvc: "789",
-      cardName: formData.name || "Alexander Wright",
-    });
   };
 
   const handleApplyPromo = async (e: React.FormEvent) => {
@@ -114,38 +101,52 @@ export default function CheckoutPage() {
           ? "Express Priority Courier"
           : "Standard Courier";
 
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customerName: formData.name,
-          customerEmail: formData.email,
-          customerPhone: formData.phone,
-          shippingAddress: `${formData.address}, ${formData.state || ""}`,
-          shippingCity: formData.city,
-          shippingPostalCode: formData.postalCode,
-          shippingCountry: formData.country,
-          shippingMethod: shippingMethodName,
-          shippingCost: shippingCost,
-          subtotal: subtotal,
-          discount: discountAmount,
-          tax: estimatedTax,
-          total: grandTotal,
-          promoCode: promoCode || null,
-          items: cart,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok && data.success) {
-        clearCart();
-        router.push(`/checkout/success/${data.orderId}`);
-      } else {
-        setErrorMessage(data.error || "Failed to process order. Please try again.");
+      const confirm = async (pending: { result: RazorpayResult; orderId: number; attemptId: string }) => {
+        try {
+          await verifyPayment({ data: { ...pending.result, orderId: pending.orderId, attemptId: pending.attemptId } });
+          pendingPayment.current = null;
+          clearCart();
+          router.push(`/checkout/success/${pending.orderId}`);
+        } catch (error) {
+          setErrorMessage(error instanceof Error ? error.message : "Payment confirmation failed. Do not pay again; retry confirmation or contact support@henro.in.");
+          setIsSubmitting(false);
+        }
+      };
+      if (pendingPayment.current) {
+        await confirm(pendingPayment.current);
+        return;
       }
-    } catch {
-      setErrorMessage("A connection error occurred. Please try again.");
-    } finally {
+      const Razorpay = await loadRazorpay();
+      const attemptId = crypto.randomUUID();
+      const data = await createOrder({ data: {
+        attemptId,
+        customerName: formData.name,
+        customerEmail: formData.email,
+        customerPhone: formData.phone,
+        shippingAddress: `${formData.address}, ${formData.state || ""}`,
+        shippingCity: formData.city,
+        shippingPostalCode: formData.postalCode,
+        shippingCountry: formData.country,
+        shippingMethod: shippingMethodName,
+        promoCode: promoCode || null,
+        items: cart,
+      } });
+      const payment = new Razorpay({
+        key: data.keyId, amount: data.amount, currency: data.currency,
+        name: "HENRO", description: "Shirt order", order_id: data.order_id,
+        prefill: { name: formData.name, email: formData.email, contact: formData.phone },
+        handler: (result) => {
+          pendingPayment.current = { result, orderId: data.orderId, attemptId };
+          void confirm(pendingPayment.current);
+        },
+        modal: { ondismiss: () => { setIsSubmitting(false); setErrorMessage("Payment cancelled. Your bag is unchanged."); } },
+      });
+      payment.on("payment.failed", ({ error }) => {
+        setErrorMessage(error?.description || "Payment failed. Your order is not paid.");
+      });
+      payment.open();
+    } catch (error) {
+      setErrorMessage(error instanceof Error ? error.message : "A connection error occurred. Please try again.");
       setIsSubmitting(false);
     }
   };
@@ -353,6 +354,7 @@ export default function CheckoutPage() {
                       onChange={handleInputChange}
                       className="w-full bg-background border border-border rounded px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary"
                     >
+                      <option value="India">India</option>
                       <option value="United States">United States</option>
                       <option value="United Kingdom">United Kingdom</option>
                       <option value="France">France</option>
@@ -463,70 +465,11 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* Step 4: Test payment */}
               <div className="py-6 border-b border-border space-y-4">
-                <div className="flex items-center justify-between border-b border-border pb-3">
-                  <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-mono font-bold flex items-center justify-center">
-                      4
-                    </span>
-                    <h2 className="text-xs font-semibold uppercase tracking-widest text-foreground">
-                      Test payment
-                    </h2>
-                  </div>
-                  <Button variant="atelier"
-                    type="button"
-                    onClick={handleFillDemoCard}
-                    className="text-[10px] font-mono text-primary border border-primary bg-warning-soft/40 px-2 py-0.5 rounded hover:bg-warning-soft/50 uppercase tracking-widest flex items-center gap-1"
-                  >
-                    <Sparkles className="w-3 h-3" />
-                    Test card
-                  </Button>
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
-                      Card Number
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="text"
-                        value={cardData.cardNumber}
-                        onChange={(e) => setCardData({ ...cardData, cardNumber: e.target.value })}
-                        placeholder="4242 4242 4242 4242"
-                        className="w-full bg-background border border-border rounded px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary font-mono tracking-wider pl-9"
-                      />
-                      <CreditCard className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5" />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
-                        Expires (MM/YY)
-                      </label>
-                      <input
-                        type="text"
-                        value={cardData.cardExpiry}
-                        onChange={(e) => setCardData({ ...cardData, cardExpiry: e.target.value })}
-                        placeholder="12/28"
-                        className="w-full bg-background border border-border rounded px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary font-mono text-center"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] uppercase tracking-wider text-muted-foreground mb-1">
-                        CVC / CVV
-                      </label>
-                      <input
-                        type="text"
-                        value={cardData.cardCvc}
-                        onChange={(e) => setCardData({ ...cardData, cardCvc: e.target.value })}
-                        placeholder="892"
-                        className="w-full bg-background border border-border rounded px-3 py-2 text-xs text-foreground focus:outline-none focus:border-primary font-mono text-center"
-                      />
-                    </div>
-                  </div>
+                <h2 className="text-xs font-semibold uppercase tracking-widest">Payment</h2>
+                <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                  <CreditCard className="w-5 h-5 shrink-0 text-primary" />
+                  <span>Razorpay · UPI, cards, netbanking & wallets</span>
                 </div>
               </div>
 
@@ -649,10 +592,10 @@ export default function CheckoutPage() {
                   className="w-full py-4 bg-primary text-primary-foreground font-semibold text-xs tracking-normal uppercase hover:bg-primary/90 transition-all flex items-center justify-center gap-2 shadow-2xl disabled:opacity-50"
                 >
                   {isSubmitting ? (
-                    <span>Securing Order...</span>
+                    <span>Confirming payment...</span>
                   ) : (
                     <>
-                      <span>Place order</span>
+                      <span>{pendingPayment.current ? "Retry payment confirmation" : "Pay with Razorpay"}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
