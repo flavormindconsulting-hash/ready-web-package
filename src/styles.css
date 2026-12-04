@@ -277,6 +277,14 @@ button { cursor: pointer; }
 .editorial-motion:nth-child(3), .product-motion:nth-child(3n) { transition-delay: .16s; }
 .editorial-arrow { transition: transform .3s ease; }
 .product-photo-alternate { opacity: 0; transition: opacity .55s ease, transform .7s ease; }
+/* Product photos: swipe through every picture on touch devices, hover on desktop */
+.product-slider { display: none; }
+.product-slider-track { scrollbar-width: none; -ms-overflow-style: none; }
+.product-slider-track::-webkit-scrollbar { width: 0; height: 0; display: none; }
+@media (hover: none), (max-width: 767px) {
+  .product-slider { display: block; }
+  .product-hover-stack { display: none; }
+}
 @media (hover: hover) {
   .editorial-motion:hover .editorial-arrow { transform: translateX(4px); }
   .product-photo-link:hover .product-photo-alternate { opacity: 1; transform: scale(1.05); }

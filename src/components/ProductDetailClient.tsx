@@ -1,7 +1,7 @@
 import { productImages } from "@/lib/brand-media";
 import { Button } from "@/components/ui/button";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "@/compat/next-link";
 import { Product, Review, ProductSize, ProductColor } from "@/lib/types";
 import { useCart } from "@/lib/cart-context";
@@ -61,6 +61,15 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
 
   // State
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+  const galleryTrackRef = useRef<HTMLDivElement>(null);
+
+  // Swiping the large photo on phones keeps the thumbnail rail in sync.
+  const handleGalleryScroll = () => {
+    const track = galleryTrackRef.current;
+    if (!track || track.clientWidth === 0) return;
+    const next = Math.round(track.scrollLeft / track.clientWidth);
+    setSelectedImageIndex((current) => (current === next ? current : next));
+  };
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [selectedColor, setSelectedColor] = useState<string>(colors[0]?.name || "Standard");
   const [quantity, setQuantity] = useState(1);
@@ -218,11 +227,33 @@ export const ProductDetailClient: React.FC<ProductDetailClientProps> = ({
 
             {/* Main Stage Image */}
             <div className="relative min-w-0 flex-1 aspect-[3/4] overflow-hidden bg-muted border border-border group">
-              <img
-                src={images[selectedImageIndex] || images[0]}
-                alt={product.name}
-                className="w-full h-full object-cover object-top transition-transform duration-700 hover:scale-105"
-              />
+              <div className="product-hover-stack absolute inset-0">
+                <img
+                  src={images[selectedImageIndex] || images[0]}
+                  alt={product.name}
+                  className="w-full h-full object-cover object-top transition-transform duration-700 hover:scale-105"
+                />
+              </div>
+
+              {images.length > 1 && (
+                <div className="product-slider absolute inset-0">
+                  <div
+                    ref={galleryTrackRef}
+                    onScroll={handleGalleryScroll}
+                    className="product-slider-track flex h-full w-full snap-x snap-mandatory overflow-x-auto"
+                  >
+                    {images.map((img, idx) => (
+                      <img
+                        key={`${img}-${idx}`}
+                        src={img}
+                        alt={idx === 0 ? product.name : ""}
+                        loading={idx === 0 ? "eager" : "lazy"}
+                        className="h-full w-full flex-shrink-0 snap-center object-cover object-top"
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Badges */}
               <div className="absolute top-4 left-4 flex flex-col gap-2 z-10 pointer-events-none">

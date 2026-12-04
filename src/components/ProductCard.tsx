@@ -1,7 +1,7 @@
 import { productImages } from "@/lib/brand-media";
 import { Button } from "@/components/ui/button";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import Link from "@/compat/next-link";
 import { Product, ProductSize, ProductColor } from "@/lib/types";
 import { useCart } from "@/lib/cart-context";
@@ -16,6 +16,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onQuickView }
   const { addToCart } = useCart();
   const [selectedSize, setSelectedSize] = useState<string>("");
   const [addedAnimation, setAddedAnimation] = useState(false);
+  const [slide, setSlide] = useState(0);
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  // Keep the dot indicator in sync with the swipe position.
+  const handleTrackScroll = () => {
+    const track = trackRef.current;
+    if (!track || track.clientWidth === 0) return;
+    const next = Math.round(track.scrollLeft / track.clientWidth);
+    setSlide((current) => (current === next ? current : next));
+  };
 
   // Parse images, sizes, colors
   const images = productImages(product);
@@ -68,15 +78,57 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onQuickView }
     >
       {/* Image container */}
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-muted border border-border/60">
-        <Link href={`/products/${product.slug}`} className="product-photo-link relative block w-full h-full">
-          <img
-            src={primaryImage}
-            alt={product.name}
-            className="w-full h-full object-cover object-center transition-all duration-700 ease-out group-hover:scale-105"
-            loading="lazy"
-          />
-          {secondaryImage !== primaryImage && <img src={secondaryImage} alt="" aria-hidden="true" loading="lazy" className="product-photo-alternate absolute inset-0 w-full h-full object-cover object-center" />}
-        </Link>
+        {/* Desktop: hovering reveals the alternate photograph */}
+        <div className="product-hover-stack absolute inset-0">
+          <Link href={`/products/${product.slug}`} className="product-photo-link relative block w-full h-full">
+            <img
+              src={primaryImage}
+              alt={product.name}
+              className="w-full h-full object-cover object-center transition-all duration-700 ease-out group-hover:scale-105"
+              loading="lazy"
+            />
+            {secondaryImage !== primaryImage && <img src={secondaryImage} alt="" aria-hidden="true" loading="lazy" className="product-photo-alternate absolute inset-0 w-full h-full object-cover object-center" />}
+          </Link>
+        </div>
+
+        {/* Phones and tablets: swipe through every photograph */}
+        <div className="product-slider absolute inset-0">
+          <div
+            ref={trackRef}
+            onScroll={handleTrackScroll}
+            className="product-slider-track flex h-full w-full snap-x snap-mandatory overflow-x-auto"
+          >
+            {images.map((img, idx) => (
+              <Link
+                key={`${img}-${idx}`}
+                href={`/products/${product.slug}`}
+                tabIndex={idx === 0 ? 0 : -1}
+                aria-hidden={idx > 0}
+                className="relative block h-full w-full flex-shrink-0 snap-center"
+              >
+                <img
+                  src={img}
+                  alt={idx === 0 ? product.name : ""}
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  className="w-full h-full object-cover object-center"
+                />
+              </Link>
+            ))}
+          </div>
+
+          {images.length > 1 && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-2 z-10 flex justify-center gap-1.5">
+              {images.map((_, idx) => (
+                <span
+                  key={idx}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${
+                    slide === idx ? "w-4 bg-primary" : "w-1.5 bg-background/70 border border-border"
+                  }`}
+                />
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Badges */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10 pointer-events-none">
