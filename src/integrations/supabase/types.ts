@@ -20,6 +20,7 @@ export type Database = {
           email: string
           id: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -45,6 +46,7 @@ export type Database = {
           quantity: number
           size: string
         }
+        ComputedFields: never
         Insert: {
           color: string
           id?: number
@@ -112,6 +114,7 @@ export type Database = {
           tax: number
           total: number
         }
+        ComputedFields: never
         Insert: {
           checkout_attempt_id?: string | null
           created_at?: string
@@ -188,6 +191,7 @@ export type Database = {
           subtitle: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           care_instructions?: string | null
           category: string
@@ -248,6 +252,7 @@ export type Database = {
           updated_at: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -284,6 +289,7 @@ export type Database = {
           title: string
           verified_purchase: boolean | null
         }
+        ComputedFields: never
         Insert: {
           author_name: string
           comment: string
@@ -326,6 +332,7 @@ export type Database = {
           updated_at: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           is_enabled?: boolean
@@ -353,6 +360,7 @@ export type Database = {
           path: string
           visit_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id: string
@@ -380,6 +388,7 @@ export type Database = {
           id: string
           started_at: string
         }
+        ComputedFields: never
         Insert: {
           id: string
           started_at?: string
@@ -396,6 +405,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -413,7 +423,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      claim_store_admin: { Args: never; Returns: boolean }
+      claim_store_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -425,8 +435,8 @@ export type Database = {
         Args: { p_event: string; p_path: string; p_visit: string }
         Returns: undefined
       }
-      reset_store: { Args: never; Returns: undefined }
-      store_traffic_stats: { Args: never; Returns: Json }
+      reset_store: { Args: Record<PropertyKey, never>; Returns: undefined }
+      store_traffic_stats: { Args: Record<PropertyKey, never>; Returns: Json }
     }
     Enums: {
       app_role: "admin" | "user"
